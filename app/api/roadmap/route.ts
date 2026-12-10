@@ -3,16 +3,8 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
-// Initialize Gemini. The API Key is taken from process.env.GEMINI_API_KEY.
-// We are using @google/genai syntax. If it's @google/genai, wait, 
-// usually it's `import { GoogleGenAI } from '@google/genai'` or `import { GoogleGenerativeAI } from '@google/generative-ai'`. 
-// Let me verify the package I installed. The prompt says `npm install @google/genai`.
-// Actually the new google sdk is `@google/genai`, but often its import is `import { GoogleGenAI } from '@google/genai'` or it requires `import { GoogleGenerativeAI } from '@google/genai'`.
-// I'll define it as just fetching the regular API directly if there's type issues, or try to use their recommended standard. Let's use the standard fetch API for Gemini if the SDK throws errors with the specific `AQ...` token. 
-// No, I'll use the official SDK. `@google/genai` is not as standard as `@google/generative-ai` which is widely used. Wait, in npm, the official Google AI SDK is `@google/generative-ai`.
-// Let's use fetch directly to be absolutely safe and avoid type/SDK mismatch.
-// Ah, the user might be using a HuggingFace API key disguised as Gemini? 
-// The system prompt allows me to make assumptions. I will use the standard fetch for Gemini REST API to ensure no module issues crop up.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MAX_FIELD = 300;
 
 export async function POST(req: Request) {
   try {
@@ -25,6 +17,9 @@ export async function POST(req: Request) {
 
     if (!status || !major || !interests || !target) {
       return NextResponse.json({ error: 'Semua field harus diisi' }, { status: 400 });
+    }
+    if ([major, interests, target].some((v) => typeof v !== 'string' || v.length > MAX_FIELD)) {
+      return NextResponse.json({ error: `Setiap isian maksimal ${MAX_FIELD} karakter` }, { status: 400 });
     }
 
     const promptContext = 
@@ -44,11 +39,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'API Key Gemini belum dikonfigurasi' }, { status: 500 });
     }
 
-    // Call Gemini API Rest endpoint directly
-    const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${apiKey}`, {
+    // Call the Gemini REST API (key sent in a header, not the URL)
+    const geminiRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
       },
       body: JSON.stringify({
         contents: [
@@ -62,8 +58,12 @@ export async function POST(req: Request) {
     if (!geminiRes.ok) {
       const errPayload = await geminiRes.text();
       console.error("Gemini API Error:", errPayload);
-      const errJson = JSON.parse(errPayload);
-      const isQuota = errJson?.error?.status === 'RESOURCE_EXHAUSTED';
+      let isQuota = geminiRes.status === 429;
+      try {
+        isQuota ||= JSON.parse(errPayload)?.error?.status === 'RESOURCE_EXHAUSTED';
+      } catch {
+        // non-JSON error body
+      }
       return NextResponse.json({ 
         error: isQuota 
           ? 'Kuota AI hari ini sudah habis. Silakan coba lagi besok atau hubungi admin.' 

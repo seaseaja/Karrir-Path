@@ -1,4 +1,10 @@
 import { NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
+
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MAX_MESSAGE = 2000;
+const MAX_HISTORY = 20;
 
 const SYSTEM_PROMPT = `Kamu adalah AI Mentor Karir dari platform KarrirPath. 
 Tugasmu membantu pengguna dalam hal:
@@ -52,10 +58,24 @@ export async function POST(req: Request) {
     return responses[Math.floor(Math.random() * responses.length)];
   };
 
+  const session = await getServerSession(authOptions);
+  if (!session?.user) {
+    return NextResponse.json({ text: 'Silakan login untuk memakai AI Mentor.' }, { status: 401 });
+  }
+
   try {
     const body = await req.json();
-    const message = body.message as string;
-    const history: { role: string; parts: { text: string }[] }[] = body.history ?? [];
+    const message = typeof body.message === 'string' ? body.message.slice(0, MAX_MESSAGE) : '';
+    if (!message.trim()) {
+      return NextResponse.json({ text: 'Pesan tidak boleh kosong.' }, { status: 400 });
+    }
+    // Keep only well-formed, recent turns so clients can't inflate the prompt.
+    const history: { role: string; parts: { text: string }[] }[] = (Array.isArray(body.history) ? body.history : [])
+      .filter((h: any) => (h?.role === 'user' || h?.role === 'model') && typeof h?.parts?.[0]?.text === 'string')
+      .slice(-MAX_HISTORY)
+      .map((h: any) => ({ role: h.role, parts: [{ text: String(h.parts[0].text).slice(0, MAX_MESSAGE) }] }));
+    // Gemini requires the conversation to start with a user turn (drop the mentor's greeting).
+    while (history.length && history[0].role !== 'user') history.shift();
 
     const apiKey = process.env.GEMINI_API_KEY;
 
@@ -63,32 +83,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ text: getFallbackResponse(message) });
     }
 
-    // Bangun history untuk Gemini — inject system prompt di awal
-    const contents = [
-      // System prompt sebagai pesan pertama dari model
-      {
-        role: 'user',
-        parts: [{ text: 'Siapa kamu dan apa tugasmu?' }],
-      },
-      {
-        role: 'model',
-        parts: [{ text: SYSTEM_PROMPT }],
-      },
-      // History percakapan sebelumnya
-      ...history,
-      // Pesan terbaru user
-      {
-        role: 'user',
-        parts: [{ text: message }],
-      },
-    ];
+    const contents = [...history, { role: 'user', parts: [{ text: message }] }];
 
     const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
           contents,
           generationConfig: {
             temperature: 0.8,

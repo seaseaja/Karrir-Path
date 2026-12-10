@@ -1,46 +1,43 @@
-Deskripsi
-KarrirPath adalah platform karir berbasis web yang menggabungkan direktori lowongan kerja, sistem mentorship, dan generator roadmap karir berbasis AI dalam satu ekosistem yang terintegrasi. Platform ini dikembangkan sebagai respons atas tingginya angka mismatch antara kompetensi lulusan perguruan tinggi dengan kebutuhan industri di Indonesia.
-Pengguna dapat menelusuri lowongan kerja, terhubung dengan mentor profesional, dan mendapatkan panduan karir yang dipersonalisasi menggunakan teknologi Google Gemini API — semuanya dalam satu platform.
+# KarrirPath
 
-Fitur
-Autentikasi & Manajemen Peran
+A career platform that combines a job directory, mentorship and an AI career-roadmap generator.
+Built to tackle the mismatch between graduates' skills and what Indonesian industry needs.
 
-Login dengan email/password atau Google OAuth
-Tiga peran pengguna: Pencari Kerja, Mentor, dan Recruiter
-Routing otomatis ke dashboard sesuai peran setelah login
+## Features
 
-Lowongan Kerja
+**Authentication & roles** — email/password (bcrypt) or Google OAuth via NextAuth; three roles
+(job seeker, mentor, recruiter) with role-based dashboards; dashboards are protected server-side.
 
-Penelusuran lowongan berdasarkan kategori: Full Time, Part Time, Freelance, dan Magang
-Fitur filter dan pencarian
+**Jobs** — browse full-time, part-time, freelance and internship listings with search and filters.
 
-Mentorship
+**Mentorship** — browse mentors by expertise and availability, book sessions, and chat 1-on-1 with an
+AI mentor persona (Google Gemini, with offline fallback answers). Mentor dashboard with overview,
+messages, schedule, reviews and earnings (80/20 revenue share).
 
-Pencari kerja dapat menelusuri mentor, memfilter berdasarkan keahlian dan ketersediaan, serta menjadwalkan sesi konsultasi
-Chat 1-on-1 dengan AI yang mensimulasikan sesi mentoring
-Dashboard mentor dengan tab Overview, Pesan, Jadwal, Ulasan, dan Analitik Pembayaran
-Model bagi hasil: 80% untuk mentor, 20% untuk platform
+**AI career roadmap** — enter your background and target role; Gemini generates a personalised
+Markdown roadmap that is saved to your account.
 
-Direktori Perusahaan
+**Companies & recruiters** — partner company profiles; recruiter pipeline (New → Reviewed →
+Interview → Offered) with candidate match scores.
 
-Profil perusahaan mitra lengkap dengan rating, loyalitas karyawan, dan informasi benefit
+**Profile** — personal info, skills, experience, education, CV and certificates with a completeness indicator.
 
-Roadmap Karir Berbasis AI
+## Tech
 
-Pengguna mengisi latar belakang pendidikan dan target karir
-Sistem menghasilkan roadmap karir yang dipersonalisasi menggunakan Google Gemini API
-Hasil disimpan ke database dan ditampilkan dalam format Markdown
+Next.js 16 (App Router) · React 18 · TypeScript · NextAuth 4 · Prisma 5 · MySQL · Google Gemini API · CSS Modules
 
-Profil Pengguna
+## Getting started
 
-Manajemen informasi personal, keahlian, pengalaman, pendidikan, CV, dan sertifikat
-Indikator progres kelengkapan profil
+```bash
+npm install
+cp .env.local.example .env.local   # fill in DATABASE_URL, NEXTAUTH_SECRET, optional Google/Gemini keys
+npx prisma db push                 # create tables
+npm run dev
+```
 
-Dashboard Recruiter
+Open http://localhost:3000 and register. Without `GEMINI_API_KEY` the AI mentor answers with built-in
+tips and roadmap generation is disabled.
 
-Pipeline kandidat: Baru → Ditinjau → Interview → Ditawari
-Match score kandidat
-Manajemen dan posting lowongan
+## Team
 
-Lisensi
-Proyek ini dikembangkan untuk keperluan kompetisi akademik. Seluruh hak cipta dimiliki oleh tim pengembang.
+Developed for an academic competition by Chelsea Arlyn ([@seaseaja](https://github.com/seaseaja)) and team.
